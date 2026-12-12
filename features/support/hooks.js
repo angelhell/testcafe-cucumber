@@ -52,17 +52,19 @@ Before(function() {
 });
 
 After(function() {
-    fs.unlinkSync('test.js');
+    if (fs.existsSync('test.js')) {
+        fs.unlinkSync('test.js');
+    }
     testControllerHolder.free();
 });
 
 After(async function(testCase) {
     const world = this;
-    if (testCase.result.status === Status.FAILED) {
+    if (testCase.result.status === Status.FAILED && typeof testController !== 'undefined' && testController) {
         isTestCafeError = true;
         attachScreenshotToReport = world.attachScreenshotToReport;
         errorHandling.addErrorToController();
-        await errorHandling.ifErrorTakeScreenshot(testController)
+        await errorHandling.ifErrorTakeScreenshot(testController);
     }
 });
 
@@ -74,10 +76,19 @@ AfterAll(function() {
     }
 
     function checkLastResponse() {
-        if (testController.testRun.lastDriverStatusResponse === 'test-done-confirmation') {
-            cafeRunner.close();
-            process.exit();
+        if (typeof testController === 'undefined' || !testController) {
             clearInterval(intervalId);
+            if (cafeRunner) {
+                cafeRunner.close();
+            }
+            return;
+        }
+        if (testController.testRun && testController.testRun.lastDriverStatusResponse === 'test-done-confirmation') {
+            clearInterval(intervalId);
+            if (cafeRunner) {
+                cafeRunner.close();
+            }
+            process.exit();
         }
     }
 
